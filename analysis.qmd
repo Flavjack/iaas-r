@@ -1,0 +1,125 @@
+---
+title: ""
+author: ""
+format:
+  html:
+    toc: true
+    toc-expand: true
+    toc-depth: 4
+    toc-location: left
+    number-sections: true
+    self-contained: true
+    code-fold: true
+    output-file: "ESM"
+editor_options: 
+  chunk_output_type: console
+execute: 
+  warning: false
+  message: false
+  echo: true
+---
+
+# Project Setup
+
+```{r}
+#| label:  setup
+
+source('https://inkaverse.com/setup.r')
+```
+
+# Data import
+
+```{r}
+gs <- "https://docs.google.com/spreadsheets/d/15r7ZwcZZHbEgltlF6gSFvCTFA-CFzVBWwg3mFlRyKPs/edit?gid=172957346#gid=172957346" %>% 
+  as_sheets_id()
+
+fb <- gs %>% 
+  range_read(ss = .,sheet = "fb")
+```
+
+# Análisis de datos
+
+1. Diseñar mi experimento
+2. Colectar mis datos
+3. Importar los datos
+4. Identificar el modelo estadistico
+5. Analisis de Variancia (ANOVA o ANVA)
+6. Prueba de comparación de medias (Tukey - SNK - Duncan)
+7. Graficar
+
+# Área foliar
+
+$$lfa = \mu + Tratamiento + e$$
+
+$$lfa = \mu + Tratamiento + bloque + e$$
+
+$$lfa = \mu + riego + geno + riego*geno + bloque + e$$
+
+## anova
+
+```{r}
+str(fb)
+
+md <- aov(formula = lfa ~ block + riego + geno + riego*geno, data = fb)
+
+?aov
+
+anova(md)
+```
+
+```{r}
+str(fb)
+
+md <- aov(formula = lfa ~ bloque + riego + geno + riego*geno, data = fb)
+
+?aov
+
+anova(md)
+```
+
+
+```{r}
+md <- aov(lfa ~ bloque + riego*geno, fb)
+
+anova(md)
+```
+
+utilizando el objeto md hacer la comparación de medias de riego por genotipo usando el paquete emmeans e incluir la letras de significancia
+
+```{r}
+library(emmeans)
+
+em <- emmeans(md, pairwise ~ riego | geno) %>% cld(., adjust = "tukey", Letters = letters)
+```
+
+## grafico
+
+utilizando el objeto em hacer un grafico de barras usando ggplot2 donde en el eje x esten los geno agrupados por riego y incluir la significancia con su error estandar. Para el nivel de riego, irrigado ponerlo azul y sequia en rojo. Y en el eje y, poner el título: Area foliar (cm2).
+
+```{r}
+
+ggplot(em, aes(x = geno, y = emmean, fill = riego)) +
+  geom_col(position = position_dodge()) +
+  geom_errorbar(aes(ymin = emmean - SE, ymax = emmean + SE), 
+                position = position_dodge(width = 0.9), width = 0.2) +
+  geom_text(aes(label = .group, y = emmean + SE), 
+            position = position_dodge(width = 0.9), vjust = -0.5) +
+  scale_fill_manual(values = c("irrigado" = "blue", "sequia" = "red")) +
+  labs(y = "Area foliar (cm2)")
+```
+
+```{r}
+ggplot(em, aes(x = geno, y = emmean, group = riego, color = riego)) +
+  geom_line() +
+  geom_point() +
+  geom_errorbar(aes(ymin = emmean - SE, ymax = emmean + SE), width = 0.1) +
+  geom_text(aes(label = .group, y = emmean + SE), vjust = -0.5) +
+  scale_color_manual(values = c("irrigado" = "blue", "sequia" = "red")) +
+  labs(y = "Area foliar (cm2)")
+
+```
+
+
+
+
+
